@@ -14,18 +14,18 @@ export const register = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Username must be at least 3 characters long.' });
     }
 
-    if (store.getUserByEmail(email)) {
+    if (await store.getUserByEmail(email)) {
       return res.status(400).json({ success: false, message: 'An account with this email already exists.' });
     }
 
-    if (store.getUserByUsername(username)) {
-      return res.status(400).json({ success: false, message: 'Username is already taken.' });
+    if (await store.getUserByUsername(username)) {
+      return res.status(400).json({ success: false, message: 'Username ius already taken.' });
     }
 
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
 
-    const newUser = store.createUser({
+    const newUser = await store.createUser({
       username,
       email,
       passwordHash,
@@ -54,7 +54,7 @@ export const login = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Email/username and password are required.' });
     }
 
-    const user = store.getUserByEmail(emailOrUsername) || store.getUserByUsername(emailOrUsername);
+    const user = (await store.getUserByEmail(emailOrUsername)) || (await store.getUserByUsername(emailOrUsername));
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid credentials. User not found.' });
     }
@@ -64,8 +64,8 @@ export const login = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials. Password incorrect.' });
     }
 
-    store.setUserStatus(user._id, 'online');
-    const safeUser = store.getUserById(user._id);
+    await store.setUserStatus(user._id, 'online');
+    const safeUser = await store.getUserById(user._id);
     const token = generateToken({ userId: user._id, username: user.username });
 
     return res.json({
@@ -87,13 +87,13 @@ export const demoLogin = async (req, res, next) => {
     const { userId } = req.body;
     const targetUserId = userId || 'user_soham';
 
-    const user = store.getUserById(targetUserId);
+    const user = await store.getUserById(targetUserId);
     if (!user) {
       return res.status(404).json({ success: false, message: 'Demo user not found.' });
     }
 
-    store.setUserStatus(targetUserId, 'online');
-    const safeUser = store.getUserById(targetUserId);
+    await store.setUserStatus(targetUserId, 'online');
+    const safeUser = await store.getUserById(targetUserId);
     const token = generateToken({ userId: safeUser._id, username: safeUser.username });
 
     return res.json({
@@ -108,18 +108,22 @@ export const demoLogin = async (req, res, next) => {
 };
 
 export const getDemoUsers = async (req, res) => {
-  const users = store.getAllUsers().filter(u => ['user_soham', 'user_rahul', 'user_aman', 'user_priya'].includes(u._id));
+  const allUsers = await store.getAllUsers();
+  const users = allUsers.filter(u =>
+    ['user_soham', 'user_rahul', 'user_aman', 'user_priya'].includes(u._id) ||
+    ['soham@chatspace.dev', 'rahul@chatspace.dev', 'aman@chatspace.dev', 'priya@chatspace.dev'].includes(u.email)
+  );
   return res.json({ success: true, users });
 };
 
 export const getMe = async (req, res) => {
-  const user = store.getUserById(req.user._id);
+  const user = await store.getUserById(req.user._id);
   return res.json({ success: true, user });
 };
 
 export const logout = async (req, res) => {
   if (req.user) {
-    store.setUserStatus(req.user._id, 'offline');
+    await store.setUserStatus(req.user._id, 'offline');
   }
   return res.json({ success: true, message: 'Logged out successfully.' });
 };

@@ -10,18 +10,18 @@ export const getMessages = async (req, res, next) => {
 
     // Check authorization
     if (conversationId) {
-      const conv = store.getConversationById(conversationId);
+      const conv = await store.getConversationById(conversationId);
       if (!conv || !conv.participants.includes(req.user._id)) {
         return res.status(403).json({ success: false, message: 'Unauthorized to view these messages.' });
       }
     } else if (roomId) {
-      const room = store.getRoomById(roomId);
-      if (!room || !store.isGroupMember(room.groupId, req.user._id)) {
+      const room = await store.getRoomById(roomId);
+      if (!room || !(await store.isGroupMember(room.groupId, req.user._id))) {
         return res.status(403).json({ success: false, message: 'Unauthorized to view this room messages.' });
       }
     }
 
-    const messages = store.getMessages({
+    const messages = await store.getMessages({
       conversationId,
       roomId,
       parentMessageId: parentMessageId !== undefined ? parentMessageId : null,
@@ -39,10 +39,10 @@ export const getMessages = async (req, res, next) => {
 export const getThreadMessages = async (req, res, next) => {
   try {
     const { parentMessageId } = req.params;
-    const parent = store.getMessageById(parentMessageId);
+    const parent = await store.getMessageById(parentMessageId);
     if (!parent) return res.status(404).json({ success: false, message: 'Parent message not found.' });
 
-    const replies = store.getMessages({
+    const replies = await store.getMessages({
       parentMessageId,
       userId: req.user._id,
     });
@@ -62,20 +62,20 @@ export const sendMessage = async (req, res, next) => {
     }
 
     if (conversationId) {
-      const conv = store.getConversationById(conversationId);
+      const conv = await store.getConversationById(conversationId);
       if (!conv || !conv.participants.includes(req.user._id)) {
         return res.status(403).json({ success: false, message: 'Unauthorized to send message to this conversation.' });
       }
     } else if (roomId) {
-      const room = store.getRoomById(roomId);
-      if (!room || !store.isGroupMember(room.groupId, req.user._id)) {
+      const room = await store.getRoomById(roomId);
+      if (!room || !(await store.isGroupMember(room.groupId, req.user._id))) {
         return res.status(403).json({ success: false, message: 'Unauthorized to send message to this room.' });
       }
     } else {
       return res.status(400).json({ success: false, message: 'conversationId or roomId required.' });
     }
 
-    const message = store.createMessage({
+    const message = await store.createMessage({
       conversationId,
       roomId,
       senderId: req.user._id,
@@ -86,15 +86,16 @@ export const sendMessage = async (req, res, next) => {
 
     // Check for thread reply notification
     if (parentMessageId) {
-      const parent = store.getMessageById(parentMessageId);
+      const parent = await store.getMessageById(parentMessageId);
       if (parent && parent.senderId !== req.user._id) {
-        store.createNotification({
+        const roomObj = roomId ? await store.getRoomById(roomId) : null;
+        await store.createNotification({
           recipientId: parent.senderId,
           senderId: req.user._id,
           type: 'reply',
           title: `New reply from ${req.user.username}`,
           message: `${req.user.username} replied to your message: "${content.slice(0, 60)}"`,
-          link: roomId ? `/groups/${store.getRoomById(roomId).groupId}/rooms/${roomId}` : `/chats`,
+          link: roomObj ? `/groups/${roomObj.groupId}/rooms/${roomId}` : `/chats`,
         });
       }
     }
@@ -114,7 +115,7 @@ export const editMessage = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Content cannot be empty.' });
     }
 
-    const updated = store.editMessage(messageId, req.user._id, content);
+    const updated = await store.editMessage(messageId, req.user._id, content);
     res.json({ success: true, message: updated });
   } catch (error) {
     next(error);
@@ -126,7 +127,7 @@ export const deleteMessage = async (req, res, next) => {
     const { messageId } = req.params;
     const { deleteForEveryone } = req.body;
 
-    const result = store.deleteMessage(messageId, req.user._id, !!deleteForEveryone);
+    const result = await store.deleteMessage(messageId, req.user._id, !!deleteForEveryone);
     res.json({ success: true, result });
   } catch (error) {
     next(error);
@@ -140,7 +141,7 @@ export const toggleReaction = async (req, res, next) => {
 
     if (!emoji) return res.status(400).json({ success: false, message: 'Emoji is required.' });
 
-    const message = store.toggleReaction(messageId, req.user._id, emoji);
+    const message = await store.toggleReaction(messageId, req.user._id, emoji);
     res.json({ success: true, message });
   } catch (error) {
     next(error);
@@ -150,7 +151,7 @@ export const toggleReaction = async (req, res, next) => {
 export const togglePin = async (req, res, next) => {
   try {
     const { messageId } = req.params;
-    const message = store.togglePinMessage(messageId, req.user._id);
+    const message = await store.togglePinMessage(messageId, req.user._id);
     res.json({ success: true, message });
   } catch (error) {
     next(error);
@@ -163,7 +164,7 @@ export const getPinnedMessages = async (req, res, next) => {
     if (!conversationId && !roomId) {
       return res.status(400).json({ success: false, message: 'Either conversationId or roomId required.' });
     }
-    const pinned = store.getPinnedMessages({ conversationId, roomId, userId: req.user._id });
+    const pinned = await store.getPinnedMessages({ conversationId, roomId, userId: req.user._id });
     res.json({ success: true, messages: pinned });
   } catch (error) {
     next(error);
@@ -182,20 +183,20 @@ export const createPollMessage = async (req, res, next) => {
     }
 
     if (conversationId) {
-      const conv = store.getConversationById(conversationId);
+      const conv = await store.getConversationById(conversationId);
       if (!conv || !conv.participants.includes(req.user._id)) {
         return res.status(403).json({ success: false, message: 'Unauthorized to post poll in this conversation.' });
       }
     } else if (roomId) {
-      const room = store.getRoomById(roomId);
-      if (!room || !store.isGroupMember(room.groupId, req.user._id)) {
+      const room = await store.getRoomById(roomId);
+      if (!room || !(await store.isGroupMember(room.groupId, req.user._id))) {
         return res.status(403).json({ success: false, message: 'Unauthorized to post poll in this room.' });
       }
     } else {
       return res.status(400).json({ success: false, message: 'conversationId or roomId required.' });
     }
 
-    const message = store.createPoll({
+    const message = await store.createPoll({
       conversationId,
       roomId,
       senderId: req.user._id,
@@ -225,7 +226,7 @@ export const votePoll = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Option ID is required.' });
     }
 
-    const message = store.votePoll(messageId, req.user._id, optionId);
+    const message = await store.votePoll(messageId, req.user._id, optionId);
 
     if (req.io) {
       const targetRoom = message.roomId ? `group-room:${message.roomId}` : `private-chat:${message.conversationId}`;
@@ -241,7 +242,7 @@ export const votePoll = async (req, res, next) => {
 export const closePoll = async (req, res, next) => {
   try {
     const { messageId } = req.params;
-    const message = store.closePoll(messageId, req.user._id);
+    const message = await store.closePoll(messageId, req.user._id);
 
     if (req.io) {
       const targetRoom = message.roomId ? `group-room:${message.roomId}` : `private-chat:${message.conversationId}`;

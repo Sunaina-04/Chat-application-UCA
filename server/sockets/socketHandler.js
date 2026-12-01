@@ -4,27 +4,31 @@ import { logger } from '../utils/logger.js';
 
 export const registerSocketHandlers = (io) => {
   // Authentication middleware for Socket.IO
-  io.use((socket, next) => {
-    const token = socket.handshake.auth?.token || socket.handshake.headers?.authorization?.replace('Bearer ', '');
-    if (!token) {
-      return next(new Error('Authentication token required for Socket.IO'));
-    }
+  io.use(async (socket, next) => {
+    try {
+      const token = socket.handshake.auth?.token || socket.handshake.headers?.authorization?.replace('Bearer ', '');
+      if (!token) {
+        return next(new Error('Authentication token required for Socket.IO'));
+      }
 
-    const decoded = verifyToken(token);
-    if (!decoded || !decoded.userId) {
-      return next(new Error('Invalid socket token'));
-    }
+      const decoded = verifyToken(token);
+      if (!decoded || !decoded.userId) {
+        return next(new Error('Invalid socket token'));
+      }
 
-    const user = store.getUserById(decoded.userId);
-    if (!user) {
-      return next(new Error('User not found'));
-    }
+      const user = await store.getUserById(decoded.userId);
+      if (!user) {
+        return next(new Error('User not found'));
+      }
 
-    socket.user = user;
-    next();
+      socket.user = user;
+      next();
+    } catch (err) {
+      next(new Error('Authentication failed'));
+    }
   });
 
-  io.on('connection', (socket) => {
+  io.on('connection', async (socket) => {
     const userId = socket.user._id;
     const username = socket.user.username;
 
@@ -34,13 +38,13 @@ export const registerSocketHandlers = (io) => {
     socket.join(`user:${userId}`);
 
     // Update user status to online
-    store.setUserStatus(userId, 'online');
+    await store.setUserStatus(userId, 'online');
     io.emit('user_online', { userId, status: 'online' });
 
     // 2. Room / Conversation Room Join & Leave (Authorized)
-    socket.on('join_conversation', ({ conversationId }, callback) => {
+    socket.on('join_conversation', async ({ conversationId }, callback) => {
       if (!conversationId) return;
-      const conv = store.getConversationById(conversationId);
+      const conv = await store.getConversationById(conversationId);
       if (!conv || !conv.participants.includes(userId)) {
         logger.warn(`Unauthorized join_conversation attempt by ${username} (${userId}) for conversation ${conversationId}`);
         if (callback) callback({ error: 'Unauthorized to join this conversation.' });
@@ -58,10 +62,10 @@ export const registerSocketHandlers = (io) => {
       socket.leave(roomKey);
     });
 
-    socket.on('join_room', ({ roomId }, callback) => {
+    socket.on('join_room', async ({ roomId }, callback) => {
       if (!roomId) return;
-      const room = store.getRoomById(roomId);
-      if (!room || !store.isGroupMember(room.groupId, userId)) {
+      const room = await store.getRoomById(roomId);
+      if (!room || !(await store.isGroupMember(room.groupId, userId))) {
         logger.warn(`Unauthorized join_room attempt by ${username} (${userId}) for room ${roomId}`);
         if (callback) callback({ error: 'Unauthorized to join this room.' });
         return;
@@ -90,20 +94,20 @@ export const registerSocketHandlers = (io) => {
 
         // Authorization check matching REST controllers
         if (conversationId) {
-          const conv = store.getConversationById(conversationId);
+          const conv = await store.getConversationById(conversationId);
           if (!conv || !conv.participants.includes(userId)) {
             if (callback) callback({ error: 'Unauthorized to send message to this conversation.' });
             return;
           }
         } else if (roomId) {
-          const room = store.getRoomById(roomId);
-          if (!room || !store.isGroupMember(room.groupId, userId)) {
+          const room = await store.getRoomById(roomId);
+          if (!room || !(await store.isGroupMember(room.groupId, userId))) {
             if (callback) callback({ error: 'Unauthorized to send message to this room.' });
             return;
           }
         }
 
-        const message = store.createMessage({
+        const message = await store.createMessage({
           conversationId,
           roomId,
           senderId: userId,
@@ -121,7 +125,7 @@ export const registerSocketHandlers = (io) => {
           io.to(roomKey).emit('receive_message', { message, conversationId });
 
           // Also notify other participants on their user channel if not in active conversation room
-          const conv = store.getConversationById(conversationId);
+          const conv = await store.getConversationById(conversationId);
           if (conv) {
             conv.participants.forEach(pId => {
               if (pId !== userId) {
@@ -143,36 +147,36 @@ export const registerSocketHandlers = (io) => {
     });
 
     // 4. Typing Indicators
-    socket.on('typing_start', ({ conversationId, roomId }) => {
+    socket.on('typing_start', async ({ conversationId, roomId }) => {
       const payload = { userId, username, conversationId, roomId };
       if (roomId) {
-        const room = store.getRoomById(roomId);
-        if (!room || !store.isGroupMember(room.groupId, userId)) return;
+        const room = await store.getRoomById(roomId);
+        if (!room || !(await store.isGroupMember(room.groupId, userId))) return;
         socket.to(`group-room:${roomId}`).emit('typing_start', payload);
       } else if (conversationId) {
-        const conv = store.getConversationById(conversationId);
+        const conv = await store.getConversationById(conversationId);
         if (!conv || !conv.participants.includes(userId)) return;
         socket.to(`private-chat:${conversationId}`).emit('typing_start', payload);
       }
     });
 
-    socket.on('typing_stop', ({ conversationId, roomId }) => {
+    socket.on('typing_stop', async ({ conversationId, roomId }) => {
       const payload = { userId, username, conversationId, roomId };
       if (roomId) {
-        const room = store.getRoomById(roomId);
-        if (!room || !store.isGroupMember(room.groupId, userId)) return;
+        const room = await store.getRoomById(roomId);
+        if (!room || !(await store.isGroupMember(room.groupId, userId))) return;
         socket.to(`group-room:${roomId}`).emit('typing_stop', payload);
       } else if (conversationId) {
-        const conv = store.getConversationById(conversationId);
+        const conv = await store.getConversationById(conversationId);
         if (!conv || !conv.participants.includes(userId)) return;
         socket.to(`private-chat:${conversationId}`).emit('typing_stop', payload);
       }
     });
 
     // 5. Message Edit
-    socket.on('message_edit', ({ messageId, content }, callback) => {
+    socket.on('message_edit', async ({ messageId, content }, callback) => {
       try {
-        const updated = store.editMessage(messageId, userId, content);
+        const updated = await store.editMessage(messageId, userId, content);
         const targetRoom = updated.roomId ? `group-room:${updated.roomId}` : `private-chat:${updated.conversationId}`;
         io.to(targetRoom).emit('message_edited', { message: updated });
         if (callback) callback({ success: true, message: updated });
@@ -182,9 +186,9 @@ export const registerSocketHandlers = (io) => {
     });
 
     // 6. Message Delete
-    socket.on('message_delete', ({ messageId, deleteForEveryone }, callback) => {
+    socket.on('message_delete', async ({ messageId, deleteForEveryone }, callback) => {
       try {
-        const result = store.deleteMessage(messageId, userId, deleteForEveryone);
+        const result = await store.deleteMessage(messageId, userId, deleteForEveryone);
         if (deleteForEveryone) {
           const targetRoom = result.message.roomId ? `group-room:${result.message.roomId}` : `private-chat:${result.message.conversationId}`;
           io.to(targetRoom).emit('message_deleted', {
@@ -205,9 +209,9 @@ export const registerSocketHandlers = (io) => {
     });
 
     // 7. Reactions
-    socket.on('reaction_toggle', ({ messageId, emoji }, callback) => {
+    socket.on('reaction_toggle', async ({ messageId, emoji }, callback) => {
       try {
-        const updated = store.toggleReaction(messageId, userId, emoji);
+        const updated = await store.toggleReaction(messageId, userId, emoji);
         const targetRoom = updated.roomId ? `group-room:${updated.roomId}` : `private-chat:${updated.conversationId}`;
         io.to(targetRoom).emit('reaction_updated', { message: updated });
         if (callback) callback({ success: true, message: updated });
@@ -217,9 +221,9 @@ export const registerSocketHandlers = (io) => {
     });
 
     // 8. Pin/Unpin Message
-    socket.on('message_pin', ({ messageId }, callback) => {
+    socket.on('message_pin', async ({ messageId }, callback) => {
       try {
-        const updated = store.togglePinMessage(messageId, userId);
+        const updated = await store.togglePinMessage(messageId, userId);
         const targetRoom = updated.roomId ? `group-room:${updated.roomId}` : `private-chat:${updated.conversationId}`;
         io.to(targetRoom).emit('message_pinned', { message: updated });
         if (callback) callback({ success: true, message: updated });
@@ -229,9 +233,9 @@ export const registerSocketHandlers = (io) => {
     });
 
     // 8.1 Poll Vote & Close
-    socket.on('poll_vote', ({ messageId, optionId }, callback) => {
+    socket.on('poll_vote', async ({ messageId, optionId }, callback) => {
       try {
-        const updated = store.votePoll(messageId, userId, optionId);
+        const updated = await store.votePoll(messageId, userId, optionId);
         const targetRoom = updated.roomId ? `group-room:${updated.roomId}` : `private-chat:${updated.conversationId}`;
         io.to(targetRoom).emit('poll_updated', { message: updated });
         if (callback) callback({ success: true, message: updated });
@@ -240,9 +244,9 @@ export const registerSocketHandlers = (io) => {
       }
     });
 
-    socket.on('poll_close', ({ messageId }, callback) => {
+    socket.on('poll_close', async ({ messageId }, callback) => {
       try {
-        const updated = store.closePoll(messageId, userId);
+        const updated = await store.closePoll(messageId, userId);
         const targetRoom = updated.roomId ? `group-room:${updated.roomId}` : `private-chat:${updated.conversationId}`;
         io.to(targetRoom).emit('poll_updated', { message: updated });
         if (callback) callback({ success: true, message: updated });
@@ -252,11 +256,11 @@ export const registerSocketHandlers = (io) => {
     });
 
     // 9. Delivered & Read Receipts
-    socket.on('message_read', ({ conversationId }) => {
+    socket.on('message_read', async ({ conversationId }) => {
       if (!conversationId) return;
-      const conv = store.getConversationById(conversationId);
+      const conv = await store.getConversationById(conversationId);
       if (!conv || !conv.participants.includes(userId)) return;
-      store.markConversationRead(conversationId, userId);
+      await store.markConversationRead(conversationId, userId);
       socket.to(`private-chat:${conversationId}`).emit('messages_read_by_user', {
         conversationId,
         userId,
@@ -265,9 +269,9 @@ export const registerSocketHandlers = (io) => {
     });
 
     // 9. Disconnect handling
-    socket.on('disconnect', () => {
+    socket.on('disconnect', async () => {
       logger.info(`🔌 Socket disconnected: ${username} (${userId})`);
-      store.setUserStatus(userId, 'offline');
+      await store.setUserStatus(userId, 'offline');
       io.emit('user_offline', { userId, lastSeen: new Date() });
     });
   });

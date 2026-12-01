@@ -16,3 +16,7 @@ services:
         sync: false
       - key: CLIENT_URL
         sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: ENABLE_DEMO_ACCOUNTS
+        value: "false"

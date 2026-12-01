@@ -9,6 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import { connectDB, getDBStatus } from './config/db.js';
+import { mongoStore } from './services/mongoStore.js';
 import apiRoutes from './routes/index.js';
 import { registerSocketHandlers } from './sockets/socketHandler.js';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
@@ -158,7 +159,10 @@ app.use(errorHandler);
 // Start server
 const startServer = async () => {
   try {
-    await connectDB();
+    const mongoReady = await connectDB();
+    if (mongoReady) {
+      await mongoStore.seedDemoDataIfEmpty();
+    }
 
     server.listen(PORT, () => {
       logger.success(`🚀 ChatSpace Server running on http://localhost:${PORT}`);

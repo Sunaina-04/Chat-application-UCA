@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { logger } from '../utils/logger.js';
+import { getDBStatus } from '../config/db.js';
+import { mongoStore } from './mongoStore.js';
 
 class DataStore {
   constructor() {
@@ -1245,4 +1247,12 @@ class DataStore {
   }
 }
 
-export const store = new DataStore();
+const memoryStore = new DataStore();
+
+export const store = new Proxy(memoryStore, {
+  get(target, prop) {
+    const active = getDBStatus().connected ? mongoStore : target;
+    const value = active[prop];
+    return typeof value === 'function' ? value.bind(active) : value;
+  },
+});

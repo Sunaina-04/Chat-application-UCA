@@ -1,7 +1,7 @@
 import { verifyToken } from '../config/jwt.js';
 import { store } from '../services/store.js';
 
-export const requireAuth = (req, res, next) => {
+export const requireAuth = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -21,7 +21,7 @@ export const requireAuth = (req, res, next) => {
       });
     }
 
-    const user = store.getUserById(decoded.userId);
+    const user = await store.getUserById(decoded.userId);
     if (!user) {
       return res.status(401).json({
         success: false,
