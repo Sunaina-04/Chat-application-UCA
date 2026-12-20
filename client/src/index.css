@@ -5,19 +5,37 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  --bg-rail: #dfe5dd;
+  --bg-sidebar: #e6ebe4;
+  --bg-chat: #f4f6f3;
+  --bg-card: #ffffff;
+  --bg-hover: #dce3d9;
+  --bg-input: #ffffff;
+  --border: #cfd7cc;
+  --text-main: #16221c;
+  --text-secondary: #39483f;
+  --text-muted: #58695f;
+  --accent: #1b5e3a;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(27, 94, 58, 0.14);
+  --bubble-me: #1b5e3a;
+  --bubble-me-fg: #ffffff;
+  --bubble-them: #ffffff;
+  --radius: 6px;
+  --msg-gap: 16px;
 }
 
 body {
   margin: 0;
   padding: 0;
-  background-color: #0b0e14;
-  color: #e2e8f0;
+  background-color: var(--bg-chat);
+  color: var(--text-main);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   overflow: hidden;
   height: 100vh;
   width: 100vw;
   user-select: none;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 #root {
@@ -36,28 +54,48 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2a3650;
+  background: var(--border);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3b4b6e;
+  background: var(--text-muted);
 }
 
-/* Glassmorphism helpers */
+/* Surface helpers */
 .glass-panel {
-  background: rgba(21, 27, 40, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(42, 54, 80, 0.6);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
 }
 
 .glass-dropdown {
-  background: rgba(26, 34, 52, 0.95);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(59, 75, 110, 0.7);
-  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.65), 0 0 1px 1px rgba(99, 102, 241, 0.15);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.22);
+}
+
+.theme-rad {
+  border-radius: var(--radius) !important;
+}
+
+/* Ensure high contrast across Light mode for existing slate text utilities */
+[data-mode="light"] .text-slate-100,
+[data-mode="light"] .text-slate-200 {
+  color: var(--text-main);
+}
+
+[data-mode="light"] .text-slate-300 {
+  color: var(--text-secondary);
+}
+
+[data-mode="light"] .text-slate-400,
+[data-mode="light"] .text-slate-500 {
+  color: var(--text-muted);
+}
+
+[data-mode="light"] .bg-brand-500,
+[data-mode="light"] .bg-brand-600 {
+  color: var(--accent-fg);
 }
 
 /* Message selection & highlight */

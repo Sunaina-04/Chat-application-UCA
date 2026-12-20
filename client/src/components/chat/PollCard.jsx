@@ -24,7 +24,7 @@ export const PollCard = ({ message, poll, onVote, onClose, currentUserId }) => {
   const maxVotes = Math.max(0, ...(poll.options || []).map((o) => o.votes?.length || 0));
 
   return (
-    <div className="my-2.5 max-w-xl w-full bg-chatdark-card/95 border border-chatdark-border rounded-2xl p-4 shadow-lg backdrop-blur-md transition-all select-none">
+    <div className="my-2.5 max-w-xl w-full bg-chatdark-card/95 border border-chatdark-border theme-rad p-4 shadow-sm transition-all select-none">
       {/* Poll Header */}
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex items-start gap-2.5">
@@ -111,7 +111,7 @@ export const PollCard = ({ message, poll, onVote, onClose, currentUserId }) => {
 
                   <span
                     className={`text-xs font-semibold truncate ${
-                      hasVotedForThis ? 'text-white' : 'text-slate-200'
+                      hasVotedForThis ? 'text-slate-100' : 'text-slate-200'
                     }`}
                   >
                     {opt.text}

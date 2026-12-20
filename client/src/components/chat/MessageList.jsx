@@ -93,7 +93,8 @@ export const MessageList = ({ messages, isLoading, onReply, currentTitle = 'Chat
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto py-4 space-y-1"
+        className="flex-1 overflow-y-auto py-4 flex flex-col"
+        style={{ gap: 'var(--msg-gap)' }}
       >
         {/* Welcome banner top */}
         <div className="px-6 py-6 border-b border-chatdark-border/40 mb-4 select-none">

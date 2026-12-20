@@ -132,7 +132,7 @@ export const MessageComposer = ({ replyingTo, onCancelReply, placeholder = 'Type
   };
 
   return (
-    <div className="p-3 bg-chatdark-sidebar/60 border-t border-chatdark-border select-none">
+    <div className="px-4 pb-3.5 pt-2 select-none">
       {/* Replying banner */}
       {replyingTo && (
         <div className="flex items-center justify-between px-3 py-1.5 mb-2 bg-brand-950/60 border border-brand-500/30 rounded-xl text-xs text-brand-300 animate-slide-up">
@@ -169,7 +169,7 @@ export const MessageComposer = ({ replyingTo, onCancelReply, placeholder = 'Type
       )}
 
       {/* Composer Input Bar */}
-      <div className="relative flex items-center bg-chatdark-card border border-chatdark-border focus-within:border-brand-500/80 rounded-2xl p-1.5 shadow-sm transition-all">
+      <div className="relative flex items-center bg-chatdark-card border border-chatdark-border focus-within:border-brand-500/80 theme-rad p-1.5 shadow-sm transition-all">
         {/* Hidden File Input */}
         <input
           type="file"

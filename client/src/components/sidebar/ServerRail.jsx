@@ -122,11 +122,11 @@ export const ServerRail = () => {
       <div className="pt-2 border-t border-chatdark-border/60 w-full flex flex-col items-center">
         <button
           onClick={() => setIsDemoSwitcherOpen(true)}
-          className="group relative w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-950 to-brand-900 border border-brand-500/40 hover:border-brand-400 flex flex-col items-center justify-center text-brand-300 hover:text-white transition-all shadow-glow-accent hover:scale-105"
+          className="group relative w-12 h-12 theme-rad bg-chatdark-card border border-chatdark-border hover:border-brand-500 flex flex-col items-center justify-center text-brand-400 transition-all hover:scale-105"
           title="Switch Demo Identity (Soham, Rahul, Aman, Priya)"
         >
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-brand-400">DEMO</span>
-          <Compass className="w-4 h-4 text-brand-300 group-hover:rotate-45 transition-transform" />
+          <Compass className="w-4 h-4 text-brand-400 group-hover:rotate-45 transition-transform" />
         </button>
       </div>
     </aside>

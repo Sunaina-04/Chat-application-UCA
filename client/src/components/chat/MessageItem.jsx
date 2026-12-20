@@ -164,6 +164,8 @@ export const MessageItem = ({ message, onReply, isHighlighted = false }) => {
     <div
       id={`msg-${message._id}`}
       className={`group relative flex gap-3 px-4 py-1.5 transition-all rounded-xl mx-2 ${
+        isSender ? 'flex-row-reverse' : ''
+      } ${
         message.isPinned ? 'border-l-2 border-amber-500/70 bg-amber-500/[0.03]' : ''
       } ${
         isHighlighted ? 'bg-brand-950/40 border border-brand-500/30' : 'hover:bg-chatdark-hover/40'
@@ -174,11 +176,11 @@ export const MessageItem = ({ message, onReply, isHighlighted = false }) => {
         src={message.sender?.avatar}
         name={message.sender?.username || 'User'}
         size="md"
-        className="mt-0.5"
+        className="mt-0.5 shrink-0"
       />
 
       {/* Message Body */}
-      <div className="flex-1 min-w-0">
+      <div className={`flex-1 min-w-0 flex flex-col ${isSender ? 'items-end' : 'items-start'}`}>
         {/* Thread Reference / Parent Quote Preview */}
         {message.parentMessage && (
           <div
@@ -196,7 +198,7 @@ export const MessageItem = ({ message, onReply, isHighlighted = false }) => {
         )}
 
         {/* Sender Header */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className={`flex items-center gap-2 flex-wrap ${isSender ? 'flex-row-reverse' : ''}`}>
           <span className="text-sm font-bold text-slate-200 hover:underline cursor-pointer">
             {message.sender?.username || 'User'}
           </span>
@@ -236,9 +238,20 @@ export const MessageItem = ({ message, onReply, isHighlighted = false }) => {
           <>
             {!message.poll && (
               <div
-                className={`text-sm leading-relaxed break-words whitespace-pre-wrap ${
-                  isDeleted ? 'italic text-slate-500 select-none' : 'text-slate-200'
+                className={`mt-1 inline-block max-w-2xl px-3.5 py-2 theme-rad border text-sm leading-relaxed break-words whitespace-pre-wrap ${
+                  isDeleted
+                    ? 'italic text-slate-500 select-none border-chatdark-border bg-chatdark-card/50'
+                    : isSender
+                    ? 'border-transparent'
+                    : 'border-chatdark-border'
                 }`}
+                style={
+                  !isDeleted
+                    ? isSender
+                      ? { background: 'var(--bubble-me)', color: 'var(--bubble-me-fg)' }
+                      : { background: 'var(--bubble-them)', color: 'var(--text-main)' }
+                    : undefined
+                }
               >
                 {isDeleted ? message.content : renderMessageContent(message.content)}
               </div>
@@ -327,7 +340,11 @@ export const MessageItem = ({ message, onReply, isHighlighted = false }) => {
 
       {/* Hover Floating Action Bar */}
       {!isDeleted && (
-        <div className="absolute right-4 -top-3.5 hidden group-hover:flex items-center gap-0.5 bg-chatdark-card border border-chatdark-border rounded-xl p-0.5 shadow-lg backdrop-blur-md z-10 animate-fade-in">
+        <div
+          className={`absolute ${
+            isSender ? 'left-4' : 'right-4'
+          } -top-3.5 hidden group-hover:flex items-center gap-0.5 bg-chatdark-card border border-chatdark-border rounded-xl p-0.5 shadow-lg backdrop-blur-md z-10 animate-fade-in`}
+        >
           {/* Quick Reaction Button */}
           <div className="relative">
             <button
